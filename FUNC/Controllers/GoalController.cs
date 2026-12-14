@@ -255,6 +255,7 @@ namespace FUNC.Controllers
                 {
                     if (await Node.ServiceStatus(node) == "Running") running.Add(node);
                 }
+                // Each stop returns once the node is down (on macOS, once launchd has unloaded it).
                 foreach (string node in running) await Node.ControlService(node, "stop");
                 Done("stop nodes");
 
