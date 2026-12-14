@@ -87,7 +87,7 @@ namespace FUNC.Controllers
                 if (System.IO.File.ReadAllText(MacPlist) == System.IO.File.ReadAllText(template)) return;
                 // Leave a stopped daemon stopped: the new plist applies on its next start.
                 bool running = await Utils.ServiceStatus("reti", WinService) == "Running";
-                if (running) await Utils.Launchctl("bootout", "system/func.reti");
+                if (running) await Utils.LaunchdBootout("func.reti");
                 System.IO.File.Copy(template, MacPlist, true);
                 if (running) await Utils.Launchctl("bootstrap", "system", MacPlist);
             }

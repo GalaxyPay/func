@@ -330,7 +330,7 @@ namespace FUNC
                 // unload it (bootout); start re-loads it (bootstrap).
                 string plist = $"/Library/LaunchDaemons/func.{name}.plist";
                 if (cmd == "start") await Utils.Launchctl("bootstrap", "system", plist);
-                else if (cmd == "stop") await Utils.Launchctl("bootout", $"system/func.{name}");
+                else if (cmd == "stop") await Utils.LaunchdBootout($"func.{name}");
                 else if (cmd == "restart") await Utils.Launchctl("kickstart", "-k", $"system/func.{name}");
                 else if (cmd == "delete")
                 {

@@ -100,7 +100,42 @@ namespace FUNC
 
         public static Task<string> Sc(params string[] args) => Exec("sc.exe", args);
         public static Task<string> Systemctl(params string[] args) => Exec("systemctl", args);
-        public static Task<string> Launchctl(params string[] args) => Exec("launchctl", args);
+        // Like Exec, but logs a failure: a bootstrap that loses a race with a bootout only
+        // says so on stderr ("Bootstrap failed: 5: Input/output error").
+        public static async Task<string> Launchctl(params string[] args)
+        {
+            try
+            {
+                var r = await RunProcess("launchctl", args);
+                if (r.ExitCode != 0) Console.WriteLine($"launchctl {args.FirstOrDefault()} exited {r.ExitCode}: {r.Stderr.Trim()}");
+                return r.Stdout;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"launchctl failed: {ex.Message}");
+                return string.Empty;
+            }
+        }
+
+        // Whether launchd still has the job loaded, running or not. A job being booted out
+        // stays listed until its process has exited.
+        public static async Task<bool> LaunchdLoaded(string label) =>
+            (await Launchctl("list")).Split('\n').Any(l => l.Contains(label, StringComparison.OrdinalIgnoreCase));
+
+        // Unloads a system launchd job and waits until it's gone. `launchctl bootout` can
+        // return while launchd is still tearing the job down (algod takes seconds to exit),
+        // and a bootstrap sent before then fails with "5: Input/output error", leaving the
+        // job unloaded. Waits up to a minute; launchd SIGKILLs a job 20 s after SIGTERM.
+        public static async Task LaunchdBootout(string label)
+        {
+            await Launchctl("bootout", $"system/{label}");
+            for (int i = 0; i < 120; i++)
+            {
+                if (!await LaunchdLoaded(label)) return;
+                await Task.Delay(500);
+            }
+            Console.WriteLine($"launchctl: {label} still loaded 60 s after bootout");
+        }
 
         // Status of an OS service. `name` is the systemd unit / launchd label suffix
         // (e.g. "algorand", "reti"); `windowsName` is the Windows service name;

@@ -7,6 +7,12 @@ outline: [2, 2]
 
 The changes you'll notice in each version of FUNC. Releases with only behind-the-scenes changes aren't listed. For every release and its downloads, see [GitHub Releases](https://github.com/GalaxyPay/func/releases).
 
+## 5.5.5
+
+_2026-12-14_
+
+- On Mac, the node now starts again after a node software update. Before, it could stay stopped until you started it yourself. The same fix applies when you stop and start the node, and to Reti after a FUNC update.
+
 ## 5.5.4
 
 _2026-11-26_
