@@ -18,6 +18,9 @@ namespace FUNC
         public const ulong MessagesAppId = 3638419055;
 
         private static readonly TimeSpan ReleaseTtl = TimeSpan.FromMinutes(30);
+        // A forced FUNC release check still reuses one this recent: GitHub allows 60
+        // unauthenticated requests an hour, shared with the node and Reti/Valar checks.
+        private static readonly TimeSpan RefreshFloor = TimeSpan.FromMinutes(1);
         private static readonly TimeSpan MessagesTtl = TimeSpan.FromMinutes(5);
         private static readonly SemaphoreSlim gate = new(1, 1);
         private static readonly SemaphoreSlim funcGate = new(1, 1);
@@ -107,13 +110,14 @@ namespace FUNC
         }
 
         // The running FUNC against its latest release, shared with the dashboard's Settings;
-        // null until GitHub has answered once.
-        public static async Task<UpdateInfo?> FuncUpdate()
+        // null until GitHub has answered once. refresh (Settings opening) asks GitHub again
+        // unless it answered within RefreshFloor.
+        public static async Task<UpdateInfo?> FuncUpdate(bool refresh = false)
         {
             await funcGate.WaitAsync();
             try
             {
-                funcLatest = await Cached(funcLatest, ReleaseTtl, LatestFuncVersion);
+                funcLatest = await Cached(funcLatest, refresh ? RefreshFloor : ReleaseTtl, LatestFuncVersion);
             }
             finally
             {

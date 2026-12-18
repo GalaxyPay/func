@@ -116,10 +116,10 @@ namespace FUNC.Controllers
             return await Tray.Collect();
         }
 
-        // GET: func/version
+        // GET: func/version?refresh=true
         // The running version against the latest release (cached, shared with the tray).
         [HttpGet("version")]
-        public async Task<ActionResult<Models.UpdateInfo?>> GetVersion() => await Tray.FuncUpdate();
+        public async Task<ActionResult<Models.UpdateInfo?>> GetVersion(bool refresh) => await Tray.FuncUpdate(refresh);
 
         // GET: func/messages?refresh=true
         // Broadcast messages, read through the Algorand node (cached, shared with the tray).

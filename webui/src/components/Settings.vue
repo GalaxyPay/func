@@ -390,11 +390,15 @@ onBeforeMount(async () => {
   await getVersion();
 });
 
-// Read each time the dialog opens: it mounts before sign-in.
+// Read each time the dialog opens: it mounts before sign-in, and a FUNC
+// release can come out while the dashboard stays open.
 watch(
   () => props.visible,
   (val) => {
-    if (val) getNotifications();
+    if (val) {
+      getNotifications();
+      getFuncVersion(true);
+    }
   }
 );
 
@@ -453,20 +457,28 @@ async function setUpdateMode(mode: NodeUpdateMode) {
   settingMode.value = false;
 }
 
-async function getVersion() {
-  // The service checks GitHub (cached, shared with the tray); null means it
-  // hasn't been able to reach it yet.
+// The service checks GitHub (cached, shared with the tray); null means it
+// hasn't been able to reach it yet. refresh skips the cache, so a release
+// shows as soon as the dialog opens.
+async function getFuncVersion(refresh = false) {
   try {
-    const { data } = await store.api.get<UpdateInfo | null>("func/version");
+    const { data } = await store.api.get<UpdateInfo | null>("func/version", {
+      params: refresh ? { refresh: true } : undefined,
+    });
     if (data?.latest) {
       funcLatest.value = data.latest;
       store.funcUpdateAvailable = data.available;
+      funcCheckFailed.value = false;
     } else funcCheckFailed.value = true;
   } catch (err: any) {
     funcCheckFailed.value = true;
     console.error(err);
     store.setSnackbar(errorMessage(err, "Check for FUNC updates"), "error");
   }
+}
+
+async function getVersion() {
+  await getFuncVersion();
 
   try {
     await store.refreshGoalVersion();
