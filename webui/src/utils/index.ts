@@ -93,6 +93,27 @@ export function isNetworkError(err: any): boolean {
   return networkMessages.test(String(err.message ?? ""));
 }
 
+// Mobile browsers (notably Chrome-based ones on Android) freeze a background
+// tab and drop its open requests, and on waking the network can take a few
+// seconds to come back. A failure then says nothing about FUNC, so the status
+// loop retries quietly instead of showing an error.
+const wakeGraceMs = 15000;
+let wokeAt = 0;
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) wokeAt = Date.now();
+  });
+}
+
+export function isWakeupError(err: any): boolean {
+  if (!isNetworkError(err)) return false;
+  return (
+    document.hidden ||
+    navigator.onLine === false ||
+    Date.now() - wokeAt < wakeGraceMs
+  );
+}
+
 // The FUNC service also serves this page, so with no explicit origin
 // configured its API lives at the page's own origin.
 const funcOrigin = (() => {

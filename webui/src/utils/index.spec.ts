@@ -7,6 +7,7 @@ import {
   formatAddr,
   isNetworkError,
   isNewer,
+  isWakeupError,
 } from "./index";
 
 describe("isNewer", () => {
@@ -116,6 +117,37 @@ describe("isNetworkError", () => {
     { message: "Failed to fetch", status: 500 },
   ])("is false for %o", (err) => {
     expect(isNetworkError(err)).toBe(false);
+  });
+});
+
+describe("isWakeupError", () => {
+  const unreachable = { code: "ERR_NETWORK", message: "Network Error" };
+  const setHidden = (hidden: boolean) => {
+    Object.defineProperty(document, "hidden", {
+      configurable: true,
+      get: () => hidden,
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+  };
+
+  afterEach(() => {
+    vi.useRealTimers();
+    setHidden(false);
+  });
+
+  it("covers network failures while hidden or just after waking", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    setHidden(true);
+    expect(isWakeupError(unreachable)).toBe(true);
+    setHidden(false);
+    expect(isWakeupError(unreachable)).toBe(true);
+    vi.advanceTimersByTime(20000);
+    expect(isWakeupError(unreachable)).toBe(false);
+  });
+
+  it("never covers an answered request", () => {
+    setHidden(true);
+    expect(isWakeupError({ response: { status: 500 } })).toBe(false);
   });
 });
 
