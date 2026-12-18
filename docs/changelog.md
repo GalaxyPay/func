@@ -7,6 +7,12 @@ outline: [2, 2]
 
 The changes you'll notice in each version of FUNC. Releases with only behind-the-scenes changes aren't listed. For every release and its downloads, see [GitHub Releases](https://github.com/GalaxyPay/func/releases).
 
+## 5.5.6
+
+_2026-12-18_
+
+- On Android, the dashboard no longer shows a "no response" error when you return to it after it's been in the background for a while. The browser drops the connection while the tab sleeps, and the dashboard now reconnects quietly instead.
+
 ## 5.5.5
 
 _2026-12-14_

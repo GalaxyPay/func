@@ -332,7 +332,13 @@
 <script setup lang="ts">
 import { AlgodFunc, algodTarget } from "@/clients";
 import { NodeHealth, NodeStatus, PartDetails } from "@/types";
-import { checkCatchup, delay, effectiveResetDate, errorMessage } from "@/utils";
+import {
+  checkCatchup,
+  delay,
+  effectiveResetDate,
+  errorMessage,
+  isWakeupError,
+} from "@/utils";
 import {
   consensusLight,
   formatDuration,
@@ -754,7 +760,7 @@ async function autoRefresh() {
         await getAllStatus();
       } else {
         console.error(err);
-        if (err.status !== 502 && !store.downloading)
+        if (err.status !== 502 && !store.downloading && !isWakeupError(err))
           store.setSnackbar(
             errorMessage(err, "Node status update", algodEndpoint.value),
             "error"
@@ -798,7 +804,8 @@ async function getNodeStatus() {
     }
   } catch (err: any) {
     console.error(err);
-    store.setSnackbar(errorMessage(err, "Get service status"), "error");
+    if (!isWakeupError(err))
+      store.setSnackbar(errorMessage(err, "Get service status"), "error");
   }
 }
 
@@ -848,7 +855,7 @@ async function getAlgodStatus() {
       return;
     }
     console.error(err);
-    if (err.status !== 502 && !store.downloading)
+    if (err.status !== 502 && !store.downloading && !isWakeupError(err))
       store.setSnackbar(
         errorMessage(err, "Get node status", algodEndpoint.value),
         "error"
