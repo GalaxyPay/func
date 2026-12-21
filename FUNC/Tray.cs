@@ -17,14 +17,13 @@ namespace FUNC
         // On-chain broadcast messages; mirrors VITE_MESSAGES_APP_ID in webui/.env.
         public const ulong MessagesAppId = 3638419055;
 
-        private static readonly TimeSpan ReleaseTtl = TimeSpan.FromMinutes(30);
         private static readonly TimeSpan MessagesTtl = TimeSpan.FromMinutes(5);
         private static readonly SemaphoreSlim gate = new(1, 1);
-        private static readonly SemaphoreSlim funcGate = new(1, 1);
         private static readonly SemaphoreSlim messagesGate = new(1, 1);
 
-        private static (DateTimeOffset At, string? Value) funcLatest;
-        private static (DateTimeOffset At, string? Value) nodeLatest;
+        // The latest FUNC and node releases, shared with the dashboard and the auto-updater.
+        public static readonly ReleaseCache FuncLatest = new(LatestFuncVersion);
+        public static readonly ReleaseCache NodeLatest = new(GoalController.LatestVersion);
         private static readonly TimeSpan KeysTtl = TimeSpan.FromMinutes(5);
         private static (DateTimeOffset At, List<TrayMessage> Value) messages = (DateTimeOffset.MinValue, []);
         private static (DateTimeOffset At, List<TrayKey> Value) expiringKeys = (DateTimeOffset.MinValue, []);
@@ -62,14 +61,13 @@ namespace FUNC
                 {
                     ExternalNode? ext = External.Load();
                     string installed = await GoalController.InstalledVersion(ext?.BinDir ?? Path.Combine(Utils.appDataDir, "bin"));
-                    nodeLatest = await Cached(nodeLatest, ReleaseTtl, GoalController.LatestVersion);
-                    if (installed.Length > 0 && nodeLatest.Value != null)
+                    if (installed.Length > 0 && await NodeLatest.Get() is string latest)
                     {
                         status.NodeUpdate = new UpdateInfo
                         {
                             Installed = installed,
-                            Latest = nodeLatest.Value,
-                            Available = NodeUpdater.IsNewer(nodeLatest.Value, installed),
+                            Latest = latest,
+                            Available = NodeUpdater.IsNewer(latest, installed),
                             Notify = ext != null || NodeUpdater.Mode == NodeUpdateMode.Notify,
                             Unsupported = await Consensus.InstalledBlocker(),
                         };
@@ -107,20 +105,11 @@ namespace FUNC
         }
 
         // The running FUNC against its latest release, shared with the dashboard's Settings;
-        // null until GitHub has answered once.
-        public static async Task<UpdateInfo?> FuncUpdate()
+        // null until GitHub has answered once. refresh is Settings opening.
+        public static async Task<UpdateInfo?> FuncUpdate(bool refresh = false)
         {
-            await funcGate.WaitAsync();
-            try
-            {
-                funcLatest = await Cached(funcLatest, ReleaseTtl, LatestFuncVersion);
-            }
-            finally
-            {
-                funcGate.Release();
-            }
+            if (await FuncLatest.Get(refresh) is not string latest) return null;
             string? version = FuncVersion();
-            if (funcLatest.Value is not string latest) return null;
             return new UpdateInfo
             {
                 Installed = version,
@@ -146,15 +135,6 @@ namespace FUNC
             {
                 messagesGate.Release();
             }
-        }
-
-        // A failed lookup keeps the last good value and is retried on the next poll.
-        private static async Task<(DateTimeOffset, string?)> Cached(
-            (DateTimeOffset At, string? Value) entry, TimeSpan ttl, Func<Task<string>> fetch)
-        {
-            if (entry.Value != null && DateTimeOffset.UtcNow - entry.At < ttl) return entry;
-            try { return (DateTimeOffset.UtcNow, await fetch()); }
-            catch { return entry; }
         }
 
         private static async Task<List<TrayMessage>> FetchMessages()

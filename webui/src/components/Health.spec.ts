@@ -30,15 +30,16 @@ describe("Health", () => {
     wrapper = show();
     const text = wrapper.text();
 
-    expect(text).toMatch(/Votes Sent\s*in 49 blocks\s*57/);
-    expect(text).toMatch(/Blocks Proposed\s*1 won\s*2/);
+    expect(text).toMatch(/Votes\s*in 49 blocks\s*57/);
+    expect(text).toMatch(/Blocks proposed\s*1 won\s*2/);
     // Only what a user can act on: no round times, traffic, peers or warnings.
     expect(text).not.toMatch(/Time per block|Data received|Peers|Warnings/);
   });
 
-  it("says when the node proposed nothing", () => {
+  it("leaves the note blank when the node proposed nothing", () => {
     wrapper = show({ points: [] });
-    expect(wrapper.text()).toMatch(/Blocks Proposed\s*none\s*0/);
+    expect(wrapper.text()).toMatch(/Blocks proposed\s*0/);
+    expect(wrapper.text()).not.toMatch(/won|none/);
   });
 
   it("switches to another time range", async () => {

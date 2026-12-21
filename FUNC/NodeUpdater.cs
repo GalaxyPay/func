@@ -74,7 +74,7 @@ namespace FUNC
                 string installed = await GoalController.InstalledVersion(Path.Combine(Utils.appDataDir, "bin"));
                 // With nothing installed yet, FUNC's first run installs the latest anyway.
                 if (installed.Length == 0) return;
-                string latest = await GoalController.LatestVersion();
+                string latest = await Tray.NodeLatest.Fetch();
                 if (IsNewer(latest, installed))
                 {
                     logger.LogInformation("Auto-updating the node from {Installed} to {Latest}", installed, latest);

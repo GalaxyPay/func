@@ -435,7 +435,21 @@ async function getKeyInfo(): Promise<PartKey[]> {
 
 let statsRequestId = 0;
 
+function currentResetDate() {
+  return effectiveResetDate(
+    store.resetDates.find((rr) => rr.name === props.name)
+  );
+}
+
+// The start of the period the proposal count covers, as of the last refresh.
+// "Today", "this month" and "this year" move on while the page stays open.
+let statsResetDate: string | undefined;
+
 async function refreshPartData() {
+  statsResetDate = currentResetDate();
+  clearTimeout(gapTimer);
+  gapTimer = undefined;
+  lastGapRefresh = Date.now();
   try {
     const [tempKeys, info] = await Promise.all([getKeys(), getKeyInfo()]);
     partKeys.value = Object.fromEntries(info.map((k) => [k.id, k]));
@@ -544,13 +558,31 @@ async function checkNewBlock(round: bigint) {
   }
 }
 
+// Skipped rounds (a sleeping tab, a dropped connection, the node catching up)
+// may hold blocks checkNewBlock never saw, so refresh the counts instead. While
+// the node catches up rounds skip on every poll, hence at most once a minute.
+const gapRefreshMs = 60000;
+let lastGapRefresh = 0;
+let gapTimer: ReturnType<typeof setTimeout> | undefined;
+
+function refreshAfterGap() {
+  if (gapTimer) return;
+  const wait = lastGapRefresh + gapRefreshMs - Date.now();
+  if (wait <= 0) refreshPartData();
+  else gapTimer = setTimeout(refreshPartData, wait);
+}
+
 watch(
   () => props.currentRound,
   (val, old) => {
     if (!val || !old || val <= old) return;
-    checkNewBlock(val);
+    if (currentResetDate() !== statsResetDate) refreshPartData();
+    else if (val - old > 1n) refreshAfterGap();
+    else checkNewBlock(val);
   }
 );
+
+onBeforeUnmount(() => clearTimeout(gapTimer));
 
 onMounted(() => refreshPartData());
 
@@ -828,9 +860,7 @@ async function pickIndexer(urls: string[], timeoutMs = 3000) {
 
 async function getStats(addrs: string[]) {
   try {
-    const resetDate = effectiveResetDate(
-      store.resetDates.find((rr) => rr.name === props.name)
-    );
+    const resetDate = statsResetDate;
     const stats: any = {};
     switch (props.name) {
       case "Algorand": {
