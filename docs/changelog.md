@@ -7,6 +7,14 @@ outline: [2, 2]
 
 The changes you'll notice in each version of FUNC. Releases with only behind-the-scenes changes aren't listed. For every release and its downloads, see [GitHub Releases](https://github.com/GalaxyPay/func/releases).
 
+## 5.5.7
+
+_2026-12-21_
+
+- Opening Settings now checks for new FUNC and node releases right away. Before, a new release could take up to 30 minutes to show up.
+- Block counts now include blocks created while the dashboard was asleep in the background or the node was catching up. Counts for **Today**, **This Month** and **This Year** also start over on schedule when the dashboard stays open past midnight.
+- The health charts no longer change height between refreshes on narrow screens.
+
 ## 5.5.6
 
 _2026-12-18_
