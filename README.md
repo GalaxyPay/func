@@ -42,9 +42,17 @@ FUNC keeps its files (settings, `auth.json`, node data, logs, binaries) in:
 
 You can fork the repo and let Github Actions do the build for you, or you can run:
 
-- [LocalPublish.ps1](LocalPublish.ps1) (Windows)
-- [local-publish.sh](local-publish.sh) and [create-package-pkg.sh](create-package-pkg.sh) (Mac)
-- [local-publish.sh](local-publish.sh) and [create-package-deb.sh](create-package-deb.sh) (Linux)
+- [package.ps1](package.ps1) (Windows): builds the setup into `Output\`
+- [package.sh](package.sh) (Mac, Linux): builds the `.pkg` or `.deb` into `Output/`
+
+With no arguments, each script builds for the OS and CPU architecture of the computer you run it on. To build for a different target, pass `-Arch amd64` or `-Arch arm64` to `package.ps1`, or pass `package.sh` an OS (`linux` or `darwin`), an architecture (`amd64` or `arm64`) and optionally a version (the default is the version in `webui/package.json`). `package.sh` can build macOS packages on Linux; that needs `mkbom` from [bomutils](https://github.com/hogliux/bomutils). For example:
+
+```sh
+./package.sh linux arm64
+./package.sh darwin arm64 5.2.1
+```
+
+The files that go into the packages (service definitions, install scripts, the Inno Setup script) are in [packaging/](packaging).
 
 To run the web UI from the Vite dev server against an installed FUNC service, point it at that service in `webui/.env.development.local`:
 
@@ -59,12 +67,6 @@ The UI reaches algod through the service's own `/algod/<network>/` proxy, so if 
 ```
 
 This file is only needed for development; a normal install never has one.
-
-Note the `create-package` scripts take arguments of version and architecure (`amd64` or `arm64`). For example:
-
-```sh
-./create-package-deb.sh 5.2.1 amd64
-```
 
 Dependencies include .NET Core 8, Node.js, pnpm, and Inno Setup.
 

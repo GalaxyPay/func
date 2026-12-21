@@ -20,6 +20,8 @@
 ; (To generate a new GUID, click Tools | Generate GUID inside the IDE.)
 AppId={{5A7F3586-4D20-473C-8D0D-851B2B6E20DE}
 AppName={#MyAppName}
+; Paths below (publish\, Output\) are relative to the repo root.
+SourceDir=..\..
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppPublisherURL}

@@ -56,95 +56,22 @@ jobs:
           path: "publish/wwwroot"
           retention-days: 1
 
-  darwin-amd64-package:
-    runs-on: macos-latest
-    needs: webui
-    env:
-      VERSION: ${{ needs.webui.outputs.version }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Setup .NET Core
-        uses: actions/setup-dotnet@v5
-        with:
-          dotnet-version: "10.0.x"
-
-      - name: Publish FUNC
-        run: |
-          cd FUNC
-          dotnet publish -o ../publish -r osx-x64
-          cd ..
-
-      - name: Publish FUNC.Tray
-        run: |
-          cd FUNC.Tray
-          dotnet publish -o ../publish -r osx-x64
-          cd ..
-
-      - name: Download webui Artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: webui
-          path: "publish/wwwroot"
-
-      - name: Create Package
-        run: ./create-package-pkg.sh $VERSION amd64
-
-      - name: Upload darwin-amd64 Artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: darwin-amd64-package
-          path: "Output/*.pkg"
-          retention-days: 1
-
-  darwin-arm64-package:
-    runs-on: macos-latest
-    needs: webui
-    env:
-      VERSION: ${{ needs.webui.outputs.version }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Setup .NET Core
-        uses: actions/setup-dotnet@v5
-        with:
-          dotnet-version: "10.0.x"
-
-      - name: Publish FUNC
-        run: |
-          cd FUNC
-          dotnet publish -o ../publish -r osx-arm64
-          cd ..
-
-      - name: Publish FUNC.Tray
-        run: |
-          cd FUNC.Tray
-          dotnet publish -o ../publish -r osx-arm64
-          cd ..
-
-      - name: Download webui Artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: webui
-          path: "publish/wwwroot"
-
-      - name: Create Package
-        run: ./create-package-pkg.sh $VERSION arm64
-
-      - name: Upload darwin-arm64 Artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: darwin-arm64-package
-          path: "Output/*.pkg"
-          retention-days: 1
-
-  linux-amd64-package:
+  # macOS packages are built on Linux too: macOS runners are scarce and often time
+  # out. .NET ad-hoc signs osx single-file apps on any host, and packaging/macos/flatpkg.py
+  # stands in for pkgbuild.
+  unix-package:
     runs-on: ubuntu-latest
     needs: webui
+    strategy:
+      matrix:
+        include:
+          - { os: linux, arch: amd64 }
+          - { os: linux, arch: arm64 }
+          - { os: darwin, arch: amd64 }
+          - { os: darwin, arch: arm64 }
     env:
       VERSION: ${{ needs.webui.outputs.version }}
+      WEBUI_DIST: webui-dist
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -153,32 +80,42 @@ jobs:
         uses: actions/setup-dotnet@v5
         with:
           dotnet-version: "10.0.x"
-
-      - name: Publish FUNC
-        run: |
-          cd FUNC
-          dotnet publish -o ../publish
-          cd ..
 
       - name: Download webui Artifact
         uses: actions/download-artifact@v8
         with:
           name: webui
-          path: "publish/wwwroot"
+          path: webui-dist
 
-      - name: Create Package
-        run: ./create-package-deb.sh $VERSION amd64
+      # mkbom writes the package's Bom; no distro packages bomutils. Pinned to a commit.
+      - name: Build mkbom
+        if: matrix.os == 'darwin'
+        run: |
+          git init -q "$RUNNER_TEMP/bomutils"
+          cd "$RUNNER_TEMP/bomutils"
+          git fetch -q --depth 1 https://github.com/hogliux/bomutils c247002e2f49878bab32dd0fcf805810ae0992cb
+          git checkout -q FETCH_HEAD
+          make
+          echo "MKBOM=$PWD/build/bin/mkbom" >> "$GITHUB_ENV"
 
-      - name: Upload linux-amd64 Artifact
+      - name: Publish and Package
+        run: ./package.sh ${{ matrix.os }} ${{ matrix.arch }} "$VERSION"
+
+      - name: Upload Artifact
         uses: actions/upload-artifact@v7
         with:
-          name: linux-amd64-package
-          path: "Output/*.deb"
+          name: release-${{ matrix.os }}-${{ matrix.arch }}
+          path: "Output/*.${{ matrix.os == 'darwin' && 'pkg' || 'deb' }}"
           retention-days: 1
 
-  linux-arm64-package:
-    runs-on: ubuntu-latest
+  windows-setup:
     needs: webui
+    strategy:
+      matrix:
+        include:
+          - { arch: amd64, runner: windows-latest, iss: "" }
+          - { arch: arm64, runner: windows-11-arm, iss: "/DMyArchitecture=arm64" }
+    runs-on: ${{ matrix.runner }}
     env:
       VERSION: ${{ needs.webui.outputs.version }}
     steps:
@@ -190,71 +127,8 @@ jobs:
         with:
           dotnet-version: "10.0.x"
 
-      - name: Publish FUNC
-        run: |
-          cd FUNC
-          dotnet publish -o ../publish -r linux-arm64
-          cd ..
-
-      - name: Download webui Artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: webui
-          path: "publish/wwwroot"
-
-      - name: Create Package
-        run: ./create-package-deb.sh $VERSION arm64
-
-      - name: Upload linux-arm64 Artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: linux-arm64-package
-          path: "Output/*.deb"
-          retention-days: 1
-
-  windows-amd64-setup:
-    runs-on: windows-latest
-    needs: webui
-    env:
-      VERSION: ${{ needs.webui.outputs.version }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Setup .NET Core
-        uses: actions/setup-dotnet@v5
-        with:
-          dotnet-version: "10.0.x"
-
-      - name: Publish FUNC
-        run: |
-          cd FUNC
-          dotnet publish -o ..\publish
-          cd ..
-
-      - name: Publish FUNC.Tray
-        run: |
-          cd FUNC.Tray
-          dotnet publish -o ..\publish
-          cd ..
-
-      - name: Publish NodeService
-        run: |
-          cd NodeService
-          dotnet publish -o ..\publish\Services
-          cd ..
-
-      - name: Publish RetiService
-        run: |
-          cd RetiService
-          dotnet publish -o ..\publish\Services
-          cd ..
-
-      - name: Publish ValarService
-        run: |
-          cd ValarService
-          dotnet publish -o ..\publish\Services
-          cd ..
+      - name: Publish
+        run: ./package.ps1 -Arch ${{ matrix.arch }} -PublishOnly
 
       - name: Download webui Artifact
         uses: actions/download-artifact@v8
@@ -265,128 +139,27 @@ jobs:
       - name: Create Setup
         uses: Minionguyjpro/Inno-Setup-Action@v1.2.5
         with:
-          path: ./FUNC.iss
-          options: /DMyAppVersion=${{env.VERSION}}
+          path: ./packaging/windows/FUNC.iss
+          options: /DMyAppVersion=${{env.VERSION}} ${{ matrix.iss }}
 
-      - name: Upload win Artifact
+      - name: Upload Artifact
         uses: actions/upload-artifact@v7
         with:
-          name: windows-amd64-setup
-          path: "Output"
-          retention-days: 1
-
-  windows-arm64-setup:
-    runs-on: windows-11-arm
-    needs: webui
-    env:
-      VERSION: ${{ needs.webui.outputs.version }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Setup .NET Core
-        uses: actions/setup-dotnet@v5
-        with:
-          dotnet-version: "10.0.x"
-
-      - name: Publish FUNC
-        run: |
-          cd FUNC
-          dotnet publish -o ..\publish -r win-arm64
-          cd ..
-
-      - name: Publish FUNC.Tray
-        run: |
-          cd FUNC.Tray
-          dotnet publish -o ..\publish -r win-arm64
-          cd ..
-
-      - name: Publish NodeService
-        run: |
-          cd NodeService
-          dotnet publish -o ..\publish\Services -r win-arm64
-          cd ..
-
-      - name: Publish RetiService
-        run: |
-          cd RetiService
-          dotnet publish -o ..\publish\Services -r win-arm64
-          cd ..
-
-      - name: Publish ValarService
-        run: |
-          cd ValarService
-          dotnet publish -o ..\publish\Services -r win-arm64
-          cd ..
-
-      - name: Download webui Artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: webui
-          path: "publish/wwwroot"
-
-      - name: Create Setup
-        uses: Minionguyjpro/Inno-Setup-Action@v1.2.5
-        with:
-          path: ./FUNC.iss
-          options: /DMyAppVersion=${{env.VERSION}} /DMyArchitecture=arm64
-
-      - name: Upload win-arm Artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: windows-arm64-setup
+          name: release-windows-${{ matrix.arch }}
           path: "Output"
           retention-days: 1
 
   create-release:
     runs-on: ubuntu-latest
-    needs:
-      [
-        webui,
-        darwin-amd64-package,
-        darwin-arm64-package,
-        linux-amd64-package,
-        linux-arm64-package,
-        windows-amd64-setup,
-        windows-arm64-setup,
-      ]
+    needs: [webui, unix-package, windows-setup]
     env:
       VERSION: ${{ needs.webui.outputs.version }}
     steps:
-      - name: Download darwin-amd64 Artifact
+      - name: Download Artifacts
         uses: actions/download-artifact@v8
         with:
-          name: darwin-amd64-package
-          path: "Output"
-
-      - name: Download darwin-arm64 Artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: darwin-arm64-package
-          path: "Output"
-
-      - name: Download linux-amd64 Artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: linux-amd64-package
-          path: "Output"
-
-      - name: Download linux-arm64 Artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: linux-arm64-package
-          path: "Output"
-
-      - name: Download win Artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: windows-amd64-setup
-          path: "Output"
-
-      - name: Download win-arm Artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: windows-arm64-setup
+          pattern: release-*
+          merge-multiple: true
           path: "Output"
 
       # The in-app updater verifies each installer against its .sha256 sidecar.
