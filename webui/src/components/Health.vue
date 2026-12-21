@@ -12,7 +12,12 @@
         variant="outlined"
         class="range"
       >
-        <v-btn v-for="r in ranges" :key="r.value" :value="r.value" size="x-small">
+        <v-btn
+          v-for="r in ranges"
+          :key="r.value"
+          :value="r.value"
+          size="x-small"
+        >
           {{ r.title }}
         </v-btn>
       </v-btn-toggle>
@@ -23,7 +28,9 @@
           {{ tile.label }}
           <span class="ml-auto tile-sub">{{ tile.sub }}</span>
         </div>
-        <div class="stat-value">{{ tile.value }}</div>
+        <div class="stat-value">
+          {{ tile.value }}
+        </div>
         <Sparkline
           :values="tile.values"
           :times="times"
@@ -79,16 +86,16 @@ const tiles = computed<Tile[]>(() => {
   const proposals = total(p, "proposals");
   return [
     {
-      label: "Votes Sent",
+      label: "Votes",
       value: total(p, "votes").toLocaleString(),
       sub: `in ${count("block")(total(p, "rounds"))}`,
       values: p.map((x) => x.votes),
       format: count("vote"),
     },
     {
-      label: "Blocks Proposed",
+      label: "Blocks proposed",
       value: proposals.toLocaleString(),
-      sub: proposals ? `${total(p, "wins").toLocaleString()} won` : "none",
+      sub: proposals ? `${total(p, "wins").toLocaleString()} won` : "",
       values: p.map((x) => x.proposals),
       format: count("proposal"),
     },
@@ -118,15 +125,18 @@ const tiles = computed<Tile[]>(() => {
   overflow: visible;
   gap: 4px;
 }
-/* On a narrow card the note drops below the label. */
+/* The label row stays one line; on a very narrow card the note truncates
+   rather than wrapping, so the card height never jumps between refreshes. */
 .tiles .stat-label {
-  flex-wrap: wrap;
-  row-gap: 0;
+  white-space: nowrap;
+  min-width: 0;
 }
 .tile-sub {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 12px;
   color: rgb(var(--v-theme-text-dim));
-  white-space: nowrap;
 }
 @media (max-width: 599.98px) {
   .tiles .stat-card {
