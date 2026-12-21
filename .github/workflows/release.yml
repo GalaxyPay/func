@@ -155,6 +155,26 @@ jobs:
     env:
       VERSION: ${{ needs.webui.outputs.version }}
     steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            docs/changelog.md
+            .github/scripts
+          sparse-checkout-cone-mode: false
+
+      # The release body repeats this version's changelog bullets, then links the
+      # changes since the previous release (the newest one that isn't this one, so
+      # a re-run that updates this release still compares against the one before).
+      - name: Write Release Notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PREVIOUS=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases \
+            --json tagName --jq "[.[].tagName | select(. != \"v$VERSION\")][0] // empty")
+          python3 .github/scripts/release-notes.py "$VERSION" "$PREVIOUS" > "$RUNNER_TEMP/release-notes.md"
+          cat "$RUNNER_TEMP/release-notes.md"
+
       - name: Download Artifacts
         uses: actions/download-artifact@v8
         with:
@@ -173,4 +193,5 @@ jobs:
         with:
           allowUpdates: true
           tag: v${{env.VERSION}}
+          bodyFile: ${{ runner.temp }}/release-notes.md
           artifacts: "Output/*"
