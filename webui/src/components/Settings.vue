@@ -390,17 +390,29 @@ onBeforeMount(async () => {
   await getVersion();
 });
 
-// Read each time the dialog opens: it mounts before sign-in, and a FUNC
-// release can come out while the dashboard stays open.
+// Read each time the dialog opens: it mounts before sign-in, and a FUNC or
+// node release can come out while the dashboard stays open.
 watch(
   () => props.visible,
   (val) => {
     if (val) {
       getNotifications();
       getFuncVersion(true);
+      refreshNodeVersion();
     }
   }
 );
+
+// Skipped while an install runs: getVersion is already polling for its end.
+async function refreshNodeVersion() {
+  if (store.downloading || store.goalVersion?.installing) return;
+  try {
+    await store.refreshGoalVersion(true);
+  } catch (err: any) {
+    console.error(err);
+    store.setSnackbar(errorMessage(err, "Check for node updates"), "error");
+  }
+}
 
 // Optional desktop notifications, raised by the tray / menu-bar helper. The
 // service keeps the setting so every user's helper on this machine follows it.

@@ -113,8 +113,12 @@ export const useAppStore = defineStore("app", {
       if (!data.hasPassword || !data.signedIn) this.authRequired = true;
       return data as AuthStatus;
     },
-    async refreshGoalVersion() {
-      const { data } = await this.api.get<GoalVersion>("goal/version");
+    // refresh has the service ask GitHub for the latest release instead of
+    // using its cache.
+    async refreshGoalVersion(refresh = false) {
+      const { data } = await this.api.get<GoalVersion>("goal/version", {
+        params: refresh ? { refresh: true } : undefined,
+      });
       this.goalVersion = data;
       this.nodeUpdateAvailable = isNewer(data?.latest, data?.installed);
       await this.migrateNodeVersionsSetting();

@@ -17,9 +17,10 @@ namespace FUNC.Controllers
     {
         private readonly ILogger<GoalController> _logger = logger;
 
-        // GET: goal/version
+        // GET: goal/version?refresh=true
+        // refresh asks GitHub for the latest release again (Settings opening); otherwise it's cached.
         [HttpGet("version")]
-        public async Task<ActionResult<GoalVersion>> GoalVersion()
+        public async Task<ActionResult<GoalVersion>> GoalVersion(bool refresh)
         {
             try
             {
@@ -29,8 +30,7 @@ namespace FUNC.Controllers
                 string installed = await InstalledVersion(ext?.BinDir ?? Path.Combine(Utils.appDataDir, "bin"));
 
                 Task<string?> unsupported = Consensus.InstalledBlocker();
-                string latest = string.Empty;
-                try { latest = await LatestVersion(); } catch { }
+                string latest = await Tray.NodeLatest.Get(refresh) ?? string.Empty;
 
                 return new GoalVersion()
                 {
@@ -70,7 +70,7 @@ namespace FUNC.Controllers
             return parsed;
         }
 
-        // The latest node release's version ("5.0.5").
+        // The latest node release's version ("5.0.5"), straight from GitHub; Tray.NodeLatest caches it.
         internal static async Task<string> LatestVersion()
         {
             var (owner, repo) = NodeRepo();
@@ -162,8 +162,7 @@ namespace FUNC.Controllers
                     if (model.Name != "latest" && NodeUpdater.Mode != NodeUpdateMode.Manual)
                     {
                         string installed = await InstalledVersion(Path.Combine(Utils.appDataDir, "bin"));
-                        string latest = string.Empty;
-                        try { latest = await LatestVersion(); } catch { }
+                        string latest = await Tray.NodeLatest.Get() ?? string.Empty;
                         // Unknown latest (GitHub unreachable) leaves the mode as the user set it.
                         if (latest.Length > 0 && NodeUpdater.IsNewer(latest, installed)) NodeUpdater.SetMode(NodeUpdateMode.Manual);
                     }
